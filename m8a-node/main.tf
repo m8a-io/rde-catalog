@@ -1,3 +1,4 @@
+# Template: m8a-node last updated: 2026-06-14
 terraform {
   required_providers {
     coder = {

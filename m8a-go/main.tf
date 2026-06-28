@@ -417,7 +417,7 @@ resource "kubernetes_pod_v1" "dev" {
     }
     container {
       name              = "${lower(data.coder_workspace.me.name)}"
-      image             = "m8aio/go-dev:0.2.3-3f64242"
+      image             = "m8aio/go-dev:0.4.0"
       image_pull_policy = "IfNotPresent"
       command           = ["sh", "-c", coder_agent.dev.init_script]
       resources {
@@ -612,6 +612,8 @@ resource "kubernetes_service_v1" "services" {
 
 resource "kubernetes_manifest" "ingress_mapping" {
   for_each = toset(local.limited_services)
+
+  computed_fields = ["spec.add_response_headers"]
 
   manifest = {
     apiVersion = "getambassador.io/v3alpha1"
