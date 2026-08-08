@@ -3,11 +3,11 @@ terraform {
   required_providers {
     coder = {
       source  = "coder/coder"
-      version = "~> 2.13.0"
+      version = "~> 2.18.0"
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"
-      version = "~> 3.0.0"
+      version = "~> 3.2.0"
     }
   }
 }
