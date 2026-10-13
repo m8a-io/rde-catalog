@@ -139,9 +139,7 @@ resource "coder_agent" "dev" {
         sed -i '1i export ZSH="$HOME/.oh-my-zsh"' ~/.zshrc
     fi
 
-    # Configure Git to use the token for all GitHub URLs
-    git config --global url."https://$GITHUB_TOKEN@github.com/".insteadOf "https://github.com/"
-    git config --global credential.helper store
+    # Git authenticates through GIT_ASKPASS (set by Coder), which always yields a fresh token
     git config --global fetch.prune true
     
     # set up some git config needed for git to run without issues
@@ -354,6 +352,15 @@ m8a() {
 EOF
     fi
 
+    # gh wrapper: GITHUB_TOKEN expires after ~8h, so fetch a fresh token per call (idempotent)
+    for rc in ~/.zshrc ~/.bashrc; do
+      if ! grep -q 'coder external-auth access-token github-oauth' "$rc" 2>/dev/null; then
+        cat <<'EOF' >> "$rc"
+gh() { GH_TOKEN="$(coder external-auth access-token github-oauth)" command gh "$@"; }
+EOF
+      fi
+    done
+
     # Add local bin to PATH (idempotent)
     if ! grep -q 'export PATH=$HOME/.local/bin:$PATH' ~/.zshrc 2>/dev/null; then
       echo 'export PATH=$HOME/.local/bin:$PATH' >> ~/.zshrc
@@ -456,10 +463,6 @@ resource "kubernetes_pod_v1" "dev" {
         value = coder_agent.dev.token
       }
       env {
-        name  = "_EXPERIMENTAL_DAGGER_RUNNER_HOST"
-        value = "unix:///var/run/buildkit/buildkitd.sock"
-      }
-      env {
         name = "GITHUB_TOKEN"
         value = data.coder_external_auth.github.access_token
       }
@@ -467,11 +470,6 @@ resource "kubernetes_pod_v1" "dev" {
         name  = "M8A_CI_PROXY"
         value = "localhost:8081"
       }
-      env {
-        name  = "M8A_CONTAINER_REGISTRIES"
-        value = data.coder_parameter.container_registries.value
-      }
-
       dynamic "env" {
         for_each = local.extra_env
         content {
@@ -493,7 +491,7 @@ resource "kubernetes_pod_v1" "dev" {
 
     container {
       name              = "ci-engine-proxy"
-      image             = "m8aio/ci-engine:v0.4.14"
+      image             = "m8aio/ci-engine:0.7.0"
       image_pull_policy = "Always"
       command           = ["ci-engine", "proxy"]
       resources {
@@ -550,26 +548,6 @@ resource "kubernetes_pod_v1" "dev" {
           }
         }
       }
-      env {
-        name = "HARBOR_USERNAME"
-        value_from {
-          secret_key_ref {
-            name     = "harbor-auth"
-            key      = "name"
-            optional = true
-          }
-        }
-      }
-      env {
-        name = "HARBOR_PASSWORD"
-        value_from {
-          secret_key_ref {
-            name     = "harbor-auth"
-            key      = "secret"
-            optional = true
-          }
-        }
-      }
       volume_mount {
         mount_path = "/home/dev"
         name       = "home"
@@ -579,6 +557,16 @@ resource "kubernetes_pod_v1" "dev" {
         mount_path = "/var/run/buildkit"
         name       = "varrundagger"
         read_only  = false
+      }
+      volume_mount {
+        name       = "registry-auth-push"
+        mount_path = "/var/run/m8a/registry-auth/push"
+        read_only  = true
+      }
+      volume_mount {
+        name       = "registry-auth-pull"
+        mount_path = "/var/run/m8a/registry-auth/pull"
+        read_only  = true
       }
     }
 
@@ -594,6 +582,37 @@ resource "kubernetes_pod_v1" "dev" {
       name = "varrundagger"
       host_path {
         path = "/var/run/dagger"
+      }
+    }
+    # Secrets are created by ESO (zeus-dev/ci-registry-*-external-secret.yaml); no sub_path so rotation propagates.
+    volume {
+      name = "registry-auth-push"
+      projected {
+        default_mode = "0440"
+        sources {
+          secret {
+            name = "ci-registry-push-m8aio-dockerhub"
+            items {
+              key  = ".dockerconfigjson"
+              path = "m8aio-dockerhub.json"
+            }
+          }
+        }
+      }
+    }
+    volume {
+      name = "registry-auth-pull"
+      projected {
+        default_mode = "0440"
+        sources {
+          secret {
+            name = "ci-registry-pull-dockerhub"
+            items {
+              key  = ".dockerconfigjson"
+              path = "dockerhub-read.json"
+            }
+          }
+        }
       }
     }
   }
