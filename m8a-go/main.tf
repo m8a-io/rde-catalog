@@ -480,7 +480,7 @@ resource "kubernetes_pod_v1" "dev" {
 
     container {
       name              = "ci-engine-proxy"
-      image             = "m8aio/ci-engine:0.7.0"
+      image             = "m8aio/ci-engine:0.9.1-6972baa"
       image_pull_policy = "Always"
       command           = ["ci-engine", "proxy"]
       resources {
