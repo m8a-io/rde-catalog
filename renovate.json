@@ -16,6 +16,11 @@
     {
       "matchPackageNames": ["pnpm"],
       "allowedVersions": ">=10.34.1 <11"
+    },
+    {
+      "description": "Template image pins reach every new workspace and prompt running ones to restart: review, never automerge",
+      "matchFileNames": ["templates/**"],
+      "automerge": false
     }
   ],
   "dockerfile": {
@@ -77,6 +82,15 @@
       ],
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "cli/cli"
+    },
+    {
+      "customType": "regex",
+      "fileMatch": ["^templates/.*/main\\.tf$"],
+      "matchStrings": [
+        "image\\s*=\\s*\"(?<depName>m8aio/[^:\"]+):(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-(?<compatibility>[0-9a-f]+))?$"
     }
   ]
 }
