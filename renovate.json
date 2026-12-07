@@ -46,6 +46,7 @@
     {
       "description": "Dagger engine upgrade: a conscious change, never automerged",
       "matchPackageNames": ["dagger/dagger"],
+      "allowedVersions": "<1",
       "automerge": false,
       "prBodyNotes": ["Before merging, run `dagger develop` and commit the regenerated files (ci/go.mod, SDK code). Renovate only changes `engineVersion`."]
     }
