@@ -26,7 +26,7 @@ type M8A struct{}
 // Supported versions matrix
 // Format: language -> []versions
 var supportedVersions = map[string][]string{
-	"go":   {"1.24.0", "1.25.5"},
+	"go":   {"1.24.0", "1.27.4"},
 	"node": {"22.21.4", "24.11.0"},
 }
 

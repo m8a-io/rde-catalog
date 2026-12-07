@@ -7,7 +7,7 @@ FROM cgr.dev/chainguard/wolfi-base
 USER root
 
 # Install core dependencies (The 80%) via APK (Wolfi)
-ARG GO_VERSION=1.26
+ARG GO_VERSION=1.27
 RUN apk update && apk add --no-cache \
     go-${GO_VERSION} \
     git \
