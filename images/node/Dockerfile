@@ -13,7 +13,7 @@ USER root
 # Install core dependencies (The 80%) via APK (Wolfi)
 ARG NODE_VERSION=24
 ARG GH_VERSION=2.74.0
-ARG PNPM_VERSION=10.34.1
+ARG PNPM_VERSION=10.34.9
 RUN apk update && apk add --no-cache \
     nodejs-${NODE_VERSION} \
     npm \
