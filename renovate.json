@@ -17,12 +17,8 @@
       "automerge": true
     },
     {
-      "matchPackageNames": ["pnpm"],
-      "allowedVersions": ">=10.34.1 <11"
-    },
-    {
-      "description": "Minor and major toolchain updates change what the images build: one grouped PR, tested on purpose, never automerged. Patches stay individual and automerge.",
-      "matchFileNames": ["images/**", "ci/main.go"],
+      "description": "Minor and major updates to what the images contain (Mise, gh, the m8a CLI, Wolfi): one grouped PR, tested on purpose, never automerged. Patches stay individual and automerge.",
+      "matchFileNames": ["images/**"],
       "matchUpdateTypes": ["minor", "major"],
       "groupName": "base toolchain",
       "automerge": false
@@ -56,51 +52,25 @@
   },
   "customManagers": [
     {
+      "description": "Mise, pinned in each image (ADR-INF-007). Language versions are not tracked here: repositories declare them in mise.toml.",
       "customType": "regex",
-      "fileMatch": ["^ci/main\\.go$"],
+      "fileMatch": ["^images/.*/Dockerfile$"],
       "matchStrings": [
-        "\"go\":\\s*\\{[^}]*\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\"[^}]*\\}"
+        "ARG MISE_VERSION=(?<currentValue>\\S+)"
       ],
-      "datasourceTemplate": "docker",
-      "depNameTemplate": "golang",
-      "versioningTemplate": "semver"
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "jdx/mise",
+      "extractVersionTemplate": "^v(?<version>.+)$"
     },
     {
+      "description": "The m8a CLI baked into the rde image (release tags have no v)",
       "customType": "regex",
-      "fileMatch": ["^ci/main\\.go$"],
+      "fileMatch": ["^images/rde/Dockerfile$"],
       "matchStrings": [
-        "\"node\":\\s*\\{[^}]*\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\"[^}]*\\}"
+        "ARG M8A_CLI_VERSION=(?<currentValue>\\S+)"
       ],
-      "datasourceTemplate": "docker",
-      "depNameTemplate": "node",
-      "versioningTemplate": "semver"
-    },
-    {
-      "customType": "regex",
-      "fileMatch": ["^images/go/Dockerfile$"],
-      "matchStrings": [
-        "ARG GO_VERSION=(?<currentValue>.*)"
-      ],
-      "datasourceTemplate": "docker",
-      "depNameTemplate": "golang"
-    },
-    {
-      "customType": "regex",
-      "fileMatch": ["^images/node/Dockerfile$"],
-      "matchStrings": [
-        "ARG NODE_VERSION=(?<currentValue>.*)"
-      ],
-      "datasourceTemplate": "docker",
-      "depNameTemplate": "node"
-    },
-    {
-      "customType": "regex",
-      "fileMatch": ["^images/node/Dockerfile$"],
-      "matchStrings": [
-        "ARG PNPM_VERSION=(?<currentValue>[^\\s]+)"
-      ],
-      "datasourceTemplate": "npm",
-      "depNameTemplate": "pnpm"
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "m8a-io/m8a-cli-releases"
     },
     {
       "customType": "regex",
