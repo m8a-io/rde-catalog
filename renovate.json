@@ -48,13 +48,17 @@
     }
   ],
   "dockerfile": {
-    "fileMatch": ["images/.*/Dockerfile"]
+    "managerFilePatterns": [
+      "/images/.*/Dockerfile/"
+    ]
   },
   "customManagers": [
     {
       "description": "Mise, pinned in each image (ADR-INF-007). Language versions are not tracked here: repositories declare them in mise.toml.",
       "customType": "regex",
-      "fileMatch": ["^images/.*/Dockerfile$"],
+      "managerFilePatterns": [
+        "/^images/.*/Dockerfile$/"
+      ],
       "matchStrings": [
         "ARG MISE_VERSION=(?<currentValue>\\S+)"
       ],
@@ -65,7 +69,9 @@
     {
       "description": "The m8a CLI baked into the rde image (release tags have no v)",
       "customType": "regex",
-      "fileMatch": ["^images/rde/Dockerfile$"],
+      "managerFilePatterns": [
+        "/^images/rde/Dockerfile$/"
+      ],
       "matchStrings": [
         "ARG M8A_CLI_VERSION=(?<currentValue>\\S+)"
       ],
@@ -74,7 +80,9 @@
     },
     {
       "customType": "regex",
-      "fileMatch": ["images/.*/Dockerfile"],
+      "managerFilePatterns": [
+        "/images/.*/Dockerfile/"
+      ],
       "matchStrings": [
         "ARG GH_VERSION=(?<currentValue>[^\\s]+)"
       ],
@@ -83,7 +91,9 @@
     },
     {
       "customType": "regex",
-      "fileMatch": ["^templates/.*/main\\.tf$"],
+      "managerFilePatterns": [
+        "/^templates/.*/main\\.tf$/"
+      ],
       "matchStrings": [
         "image\\s*=\\s*\"(?<depName>m8aio/[^:\"]+):(?<currentValue>[^\"]+)\""
       ],
@@ -92,7 +102,9 @@
     },
     {
       "customType": "regex",
-      "fileMatch": ["^dagger\\.json$"],
+      "managerFilePatterns": [
+        "/^dagger\\.json$/"
+      ],
       "matchStrings": [
         "\"engineVersion\":\\s*\"v(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
       ],
