@@ -27,7 +27,7 @@ type M8A struct{}
 // Format: language -> []versions
 var supportedVersions = map[string][]string{
 	"go":   {"1.24.0", "1.25.5"},
-	"node": {"22.21.4", "24.11.0"},
+	"node": {"22.21.4", "24.23.0"},
 }
 
 // PublishAll builds, tests, scans, signs, and publishes all foundation images.
