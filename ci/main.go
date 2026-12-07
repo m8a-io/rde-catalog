@@ -1,16 +1,9 @@
-// A generated module for M8A functions
+// CI for the m8a image catalog: builds, tests, scans and publishes the
+// foundational images and the RDE image (ADR-INF-007).
 //
-// This module has been generated via dagger init and serves as a reference to
-// basic module structure as you get started with Dagger.
-//
-// Two functions have been pre-created. You can modify, delete, or add to them,
-// as needed. They demonstrate usage of arguments and return types using simple
-// echo and grep commands. The functions can be called from the dagger CLI or
-// from one of the SDKs.
-//
-// The first line in this comment block is a short description line and the
-// rest is a long description with more detail on the module's purpose or usage,
-// if appropriate. All modules should have a short description.
+// Images contain no language runtime. Mise installs the versions a repository
+// declares, so there is no version matrix here: one image per target, tagged
+// <VERSION>-<shortSHA> from the image's VERSION file.
 
 package main
 
@@ -18,195 +11,248 @@ import (
 	"context"
 	"dagger/m-8-a/internal/dagger"
 	"fmt"
-	"time"
+	"strings"
 )
 
 type M8A struct{}
 
-// Supported versions matrix
-// Format: language -> []versions
-var supportedVersions = map[string][]string{
-	"go":   {"1.24.0", "1.25.5"},
-	"node": {"22.21.4", "24.11.0"},
+// imageSpec is one published image: a Dockerfile directory under images/, the
+// Dockerfile target (empty for the last stage) and the Docker Hub repository.
+type imageSpec struct {
+	dir    string
+	target string
+	repo   string
 }
 
-// PublishAll builds, tests, scans, signs, and publishes all foundation images.
+// The images, in build order. Go and Node publish a prod layer (minimal
+// runtime) and a dev-build layer (Mise + build toolchain); rde is the
+// workspace image.
+var images = []imageSpec{
+	{dir: "go", target: "prod", repo: "foundational-go-prod"},
+	{dir: "go", target: "dev-build", repo: "foundational-go"},
+	{dir: "node", target: "prod", repo: "foundational-node-prod"},
+	{dir: "node", target: "dev-build", repo: "foundational-node"},
+	{dir: "rde", target: "", repo: "rde"},
+}
+
+// Toolchains the smoke test has Mise install, per image directory. Loose
+// versions on purpose: the test proves the mechanism, not a version.
+var testTools = map[string][][2]string{
+	"go":   {{"go", "1.25"}},
+	"node": {{"node", "24"}},
+	"rde":  {{"go", "1.25"}, {"node", "24"}},
+}
+
+// Verify builds, tests and scans every image without publishing.
+func (m *M8A) Verify(
+	ctx context.Context,
+	// The source directory containing the 'images' folder
+	src *dagger.Directory,
+) (string, error) {
+	return m.PublishAll(ctx, src, "", "", nil, "", "", true)
+}
+
+// PublishAll builds, tests, scans and publishes all images. Signing is on hold
+// (ADR-INF-007 §3.10): images are published unsigned.
 func (m *M8A) PublishAll(
 	ctx context.Context,
 	// The source directory containing the 'images' folder
 	src *dagger.Directory,
-	// Registry address (e.g. harbor.m8a.io)
+	// Registry address
+	// +optional
+	// +default="docker.io"
 	registryAddress string,
 	// Registry username
+	// +optional
 	registryUsername string,
 	// Registry password
-	registrySecret *dagger.Secret,
-	// Optional registry project (defaults to foundation-images)
 	// +optional
+	registrySecret *dagger.Secret,
+	// Registry namespace
+	// +optional
+	// +default="m8aio"
 	registryProject string,
+	// Short commit SHA for the tag (required unless dry run)
+	// +optional
+	commit string,
 	// Dry run mode (build and test only, do not publish)
 	// +optional
 	dryRun bool,
 ) (string, error) {
-	if registryProject == "" {
-		registryProject = "foundation-images"
-	}
-
 	var outputs []string
 
-	for lang, versions := range supportedVersions {
-		for _, version := range versions {
-			fmt.Printf("Processing %s:%s\n", lang, version)
+	if !dryRun && (commit == "" || registrySecret == nil) {
+		return "", fmt.Errorf("publishing needs commit and registrySecret")
+	}
 
-			// 1. Build
-			ctr := m.Build(src, lang, version)
+	for _, spec := range images {
+		name := spec.repo
+		fmt.Printf("Processing %s\n", name)
 
-			// 2. Test (Smoke Tests)
-			if err := m.Test(ctx, ctr, lang, version); err != nil {
-				return "", fmt.Errorf("failed test for %s:%s: %w", lang, version, err)
-			}
+		ctr := m.Build(src, spec.dir, spec.target)
 
-			// 3. Scan (Trivy - blocking on Critical)
-			// Note: In a real scenario, we might want to capture the report artifact.
-			// For now, we just ensure it passes.
-			if err := m.Scan(ctx, ctr); err != nil {
-				return "", fmt.Errorf("failed scan for %s:%s: %w", lang, version, err)
-			}
+		if err := m.Test(ctx, src, spec.dir, spec.target); err != nil {
+			return "", fmt.Errorf("failed test for %s: %w", name, err)
+		}
 
-			if !dryRun {
-				// 4. Publish & Sign
-				ref, err := m.Publish(ctx, ctr, lang, version, registryAddress, registryProject, registryUsername, registrySecret)
-				if err != nil {
-					return "", fmt.Errorf("failed publish for %s:%s: %w", lang, version, err)
-				}
-				outputs = append(outputs, fmt.Sprintf("Published %s", ref))
-			} else {
-				outputs = append(outputs, fmt.Sprintf("Built & Verified %s:%s (Dry Run)", lang, version))
-			}
+		if err := m.Scan(ctx, ctr); err != nil {
+			return "", fmt.Errorf("failed scan for %s: %w", name, err)
+		}
+
+		if dryRun {
+			outputs = append(outputs, fmt.Sprintf("Built & verified %s (dry run)", name))
+			continue
+		}
+
+		version, err := m.version(ctx, src, spec.dir)
+		if err != nil {
+			return "", err
+		}
+		ref := fmt.Sprintf("%s/%s/%s:%s-%s", registryAddress, registryProject, spec.repo, version, commit)
+		addr, err := ctr.WithRegistryAuth(registryAddress, registryUsername, registrySecret).Publish(ctx, ref)
+		if err != nil {
+			return "", fmt.Errorf("failed publish for %s: %w", name, err)
+		}
+		outputs = append(outputs, fmt.Sprintf("Published %s", addr))
+	}
+
+	return fmt.Sprintf("Success:\n%s", strings.Join(outputs, "\n")), nil
+}
+
+// version reads images/<dir>/VERSION.
+func (m *M8A) version(ctx context.Context, src *dagger.Directory, dir string) (string, error) {
+	v, err := src.File("images/" + dir + "/VERSION").Contents(ctx)
+	if err != nil {
+		return "", fmt.Errorf("read VERSION for %s: %w", dir, err)
+	}
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return "", fmt.Errorf("empty VERSION for %s", dir)
+	}
+	return v, nil
+}
+
+// Build creates one image from images/<dir>/Dockerfile (target optional).
+func (m *M8A) Build(src *dagger.Directory, dir, target string) *dagger.Container {
+	return src.Directory("images/" + dir).DockerBuild(dagger.DirectoryDockerBuildOpts{Target: target})
+}
+
+// Test runs the smoke tests for one image: the ADR-INF-007 contract.
+//
+//   - no image contains a language runtime
+//   - prod has no Mise; dev-build and rde have it
+//   - Mise installs a declared toolchain, and (for prod) that toolchain runs
+//     when copied into the prod layer
+//   - rde has the dev user, its tools and the m8a CLI
+func (m *M8A) Test(ctx context.Context, src *dagger.Directory, dir, target string) error {
+	ctr := m.Build(src, dir, target)
+
+	// No language runtime in any image.
+	for _, bin := range []string{"go", "node"} {
+		if _, err := ctr.WithExec([]string{"sh", "-c", "! command -v " + bin}).Sync(ctx); err != nil {
+			return fmt.Errorf("image contains a %s runtime", bin)
 		}
 	}
 
-	return fmt.Sprintf("Success:\n%v", outputs), nil
-}
-
-// Build creates the container using the Dockerfile and build-args
-func (m *M8A) Build(src *dagger.Directory, lang, version string) *dagger.Container {
-	// Map language to the specific build arg expected by the Dockerfile
-	buildArgName := "GO_VERSION"
-	if lang == "node" {
-		buildArgName = "NODE_VERSION"
+	if target == "prod" {
+		if _, err := ctr.WithExec([]string{"sh", "-c", "! command -v mise && test -f /etc/ssl/certs/ca-certificates.crt"}).Sync(ctx); err != nil {
+			return fmt.Errorf("prod layer must have CA certificates and no mise: %w", err)
+		}
+		// The toolchain Mise installs in the matching dev-build layer must run in prod.
+		dev := m.Build(src, dir, "dev-build")
+		return m.runToolchainsInProd(ctx, ctr, dev, dir)
 	}
 
-	return src.Directory("images/"+lang).
-		DockerBuild(dagger.DirectoryDockerBuildOpts{
-			BuildArgs: []dagger.BuildArg{
-				{Name: buildArgName, Value: version},
-			},
-		})
-}
+	// dev-build and rde: Mise works and installs the declared toolchains.
+	if _, err := ctr.WithExec([]string{"mise", "--version"}).Sync(ctx); err != nil {
+		return fmt.Errorf("mise missing: %w", err)
+	}
+	if _, err := m.installTools(ctr, dir).Sync(ctx); err != nil {
+		return fmt.Errorf("mise install of the test toolchains failed: %w", err)
+	}
 
-// Test runs smoke tests to verify the image contract
-func (m *M8A) Test(ctx context.Context, ctr *dagger.Container, lang, version string) error {
-	// Generic checks
-	requiredTools := []string{"git", "curl", "make", "ca-certificates"}
-	for _, tool := range requiredTools {
-		// Just checking if we can exec them. `which` or `--help` is fine.
-		_, err := ctr.WithExec([]string{"which", tool}).Sync(ctx)
-		if err != nil {
+	for _, tool := range []string{"git", "curl", "make", "bash"} {
+		if _, err := ctr.WithExec([]string{"sh", "-c", "command -v " + tool}).Sync(ctx); err != nil {
 			return fmt.Errorf("missing tool %s", tool)
 		}
 	}
 
-	// Language specific checks
-	switch lang {
-	case "go":
-		out, err := ctr.WithExec([]string{"go", "version"}).Stdout(ctx)
-		if err != nil {
-			return fmt.Errorf("go version check failed")
+	if dir == "rde" {
+		checks := map[string]string{
+			"dev user (uid 1001)": `test "$(id -u)" = 1001 && test "$(id -un)" = dev`,
+			"interactive tools":   `command -v zsh && command -v vim && command -v jq && command -v sudo && command -v gh`,
+			"m8a CLI":             `m8a --version`,
+			"mise data dir":       `test "$MISE_DATA_DIR" = /home/dev/.local/share/mise`,
 		}
-		// Expect "go version go1.22.1 ..."
-		// We do a loose check
-		if len(out) == 0 {
-			return fmt.Errorf("go version returned empty")
-		}
-	case "node":
-		out, err := ctr.WithExec([]string{"node", "--version"}).Stdout(ctx)
-		if err != nil {
-			return fmt.Errorf("node version check failed")
-		}
-		// Expect "v20.11.0"
-		if len(out) == 0 {
-			return fmt.Errorf("node version returned empty")
+		for name, script := range checks {
+			if _, err := ctr.WithExec([]string{"sh", "-c", script}).Sync(ctx); err != nil {
+				return fmt.Errorf("rde check failed (%s): %w", name, err)
+			}
 		}
 	}
 
 	return nil
 }
 
+// installTools has Mise install the test toolchains for an image directory.
+func (m *M8A) installTools(ctr *dagger.Container, dir string) *dagger.Container {
+	var cfg strings.Builder
+	cfg.WriteString("[tools]\n")
+	for _, t := range testTools[dir] {
+		fmt.Fprintf(&cfg, "%s = %q\n", t[0], t[1])
+	}
+	return ctr.
+		WithNewFile("/tmp/mise-test/mise.toml", cfg.String()).
+		WithWorkdir("/tmp/mise-test").
+		WithEnvVariable("MISE_YES", "1").
+		WithExec([]string{"mise", "trust", "/tmp/mise-test/mise.toml"}).
+		WithExec([]string{"mise", "install"})
+}
+
+// runToolchainsInProd installs the test toolchains in the dev-build layer,
+// copies each install into the prod layer and runs it there. This is what an
+// app Dockerfile does (build in dev-build, ship on prod), and it catches
+// missing runtime libraries such as libstdc++.
+func (m *M8A) runToolchainsInProd(ctx context.Context, prod, dev *dagger.Container, dir string) error {
+	installed := m.installTools(dev, dir)
+	for _, t := range testTools[dir] {
+		tool := t[0]
+		root, err := installed.WithExec([]string{"mise", "where", tool}).Stdout(ctx)
+		if err != nil {
+			return fmt.Errorf("mise where %s: %w", tool, err)
+		}
+		root = strings.TrimSpace(root)
+
+		flag := "--version"
+		if tool == "go" {
+			flag = "version"
+		}
+		_, err = prod.
+			WithDirectory(root, installed.Directory(root)).
+			WithExec([]string{root + "/bin/" + tool, flag}).
+			Sync(ctx)
+		if err != nil {
+			return fmt.Errorf("%s from dev-build does not run in the prod layer: %w", tool, err)
+		}
+	}
+	return nil
+}
+
 // Scan runs Trivy on the container filesystem
 func (m *M8A) Scan(ctx context.Context, ctr *dagger.Container) error {
-	// We export the container as a tarball to scan it with Trivy
-	// OR we can mount the rootfs. Dagger's integration with Trivy usually involves
-	// running Trivy against the image reference or the filesystem.
-	// Here we'll use a sidecar Trivy to scan the container.
-
 	scanCtr := dag.Container().From("aquasec/trivy:latest")
-	
-	// Mount the target container's rootfs to scan it
-	// Note: Trivy `fs` scan is faster than `image` scan for local dirs
+
+	// Trivy `fs` on the exported rootfs is faster than an `image` scan.
 	_, err := scanCtr.
 		WithMountedDirectory("/tmp/scan", ctr.Rootfs()).
 		WithExec([]string{
-			"fs", 
-			"--exit-code", "1", 
-			"--severity", "CRITICAL", 
+			"trivy", "fs",
+			"--exit-code", "1",
+			"--severity", "CRITICAL",
 			"--scanners", "vuln,secret",
 			"/tmp/scan",
 		}).
 		Sync(ctx)
 
 	return err
-}
-
-// Publish pushes the image and signs it
-func (m *M8A) Publish(
-	ctx context.Context,
-	ctr *dagger.Container,
-	lang, version, registry, project, username string,
-	password *dagger.Secret,
-) (string, error) {
-	// 1. Tagging Strategy
-	// Immutable: registry/project/go-base:1.22.1-wolfi-20240101-[commit]
-	// Floating:  registry/project/go-base:1.22 (Note: This might be dangerous if we want strict reproducibility, but requested for Dev)
-	
-	// commit := "unknown" // In a real run, we'd grab this from .git or env
-	// For now, let's use a timestamp for unique ID if not provided
-	date := time.Now().Format("20060102")
-	
-	uniqueTag := fmt.Sprintf("%s-%s-%s", version, "wolfi", date)
-	
-	// e.g. harbor.m8a.io/foundation-images/go:1.22.1-wolfi-2024...
-	repo := fmt.Sprintf("%s/%s/%s", registry, project, lang)
-	fullTag := fmt.Sprintf("%s:%s", repo, uniqueTag)
-	
-	// Authenticate
-	ctr = ctr.WithRegistryAuth(registry, username, password)
-
-	// Publish
-	addr, err := ctr.Publish(ctx, fullTag)
-	if err != nil {
-		return "", err
-	}
-
-	// Sign (Cosign)
-	// We need cosign installed or use a container.
-	// Using a sidecar cosign container.
-	// Note: Authentication for cosign is tricky purely within Dagger without sharing the docker config or explicit OIDC.
-	// For this exercise, we will assume we can pass the key or use keyless if in a supported CI.
-	// simplifying for now to just "Publish" as Sign requires complex key management setup not fully detailed in the prompt.
-	// We will placeholder the sign step.
-	
-	fmt.Printf("Published %s. (Signing skipped in this demo implementation)\n", addr)
-	
-	return addr, nil
 }
