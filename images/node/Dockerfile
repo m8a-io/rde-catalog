@@ -1,64 +1,55 @@
-# m8aio/node-dev:0.2.7
-# Base image for Node.js development environments
-# Wolfi Base
-FROM cgr.dev/chainguard/wolfi-base
+# Foundational image for Node.js services in the m8a platform.
+#
+# Targets (built via --target):
+#   prod       Minimal runtime. Final FROM target for shipped service images.
+#              Contains ca-certificates, tzdata, glibc, libstdc++. No Mise, no Node, no
+#              compilers. App Dockerfiles bring the Mise-installed Node from
+#              dev-build into prod via COPY --from=dev-build /opt/mise /opt/mise.
+#   dev-build  Extends prod with Mise + native-addon toolchain (python3, make,
+#              g++ for node-gyp). Used by CI and by Dockerfile builder stages
+#              in app repos.
+#
+# The Node runtime is NOT installed here. It is resolved at build time by Mise
+# from the consuming repo's mise.toml. See ADR-INF-007.
 
-LABEL org.opencontainers.image.version="0.2.7" \
-      org.opencontainers.image.title="m8aio/node-dev" \
-      org.opencontainers.image.description="Base image for Node.js development environments"
+# ---------------------------------------------------------------------------
+# prod: minimal runtime layer
+# ---------------------------------------------------------------------------
+FROM cgr.dev/chainguard/wolfi-base AS prod
 
-# Run everything as root initially for setup
+# libstdc++: the Node binary Mise installs links against the C++ runtime.
+RUN apk add --no-cache \
+    ca-certificates \
+    libstdc++ \
+    tzdata
+
+WORKDIR /app
+
+# ---------------------------------------------------------------------------
+# dev-build: extends prod with Mise + native-addon toolchain
+# ---------------------------------------------------------------------------
+FROM prod AS dev-build
+
+# Renovate-managed pin. Bump when Mise releases a new stable version.
+ARG MISE_VERSION=2026.5.10
+
 USER root
 
-# Install core dependencies (The 80%) via APK (Wolfi)
-ARG NODE_VERSION=24
-ARG GH_VERSION=2.74.0
-ARG PNPM_VERSION=10.34.1
-RUN apk update && apk add --no-cache \
-    nodejs-${NODE_VERSION} \
-    npm \
-    git \
-    build-base \
-    python3 \
-    make \
-    openssh-client \
-    curl \
+# build-base + python3 + make cover node-gyp native addon compilation.
+RUN apk add --no-cache \
     bash \
-    zsh \
-    vim \
-    jq \
-    sudo \
-    procps \
-    wget \
-    net-tools \
-    shadow \
-    unzip \
-    gzip
+    build-base \
+    curl \
+    git \
+    make \
+    python3
 
-# Install gh CLI from official release (not in Wolfi apk registry)
-RUN ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/') && \
-    curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${ARCH}.tar.gz" \
-      -o /tmp/gh.tar.gz && \
-    tar -xzf /tmp/gh.tar.gz -C /tmp && \
-    mv /tmp/gh_${GH_VERSION}_linux_${ARCH}/bin/gh /usr/local/bin/gh && \
-    rm -rf /tmp/gh.tar.gz /tmp/gh_${GH_VERSION}_linux_${ARCH}
+ENV MISE_DATA_DIR=/opt/mise \
+    MISE_INSTALL_PATH=/usr/local/bin/mise \
+    PATH=/opt/mise/shims:/usr/local/bin:/usr/bin:/bin
 
-# Create 'dev' user
-RUN useradd dev \
-    --create-home \
-    --shell=/bin/zsh \
-    --groups=root \
-    --uid=1001 \
-    --user-group && \
-    mkdir -p /etc/sudoers.d && \
-    echo "dev ALL=(ALL) NOPASSWD:ALL" >>/etc/sudoers.d/nopasswd
+RUN curl -fsSL https://mise.run | MISE_VERSION="v${MISE_VERSION}" sh \
+    && mkdir -p "${MISE_DATA_DIR}" \
+    && mise --version
 
-# Install global Node packages as dev user
-# pnpm is installed globally so it's available outside of Rush contexts;
-# Rush manages its own pinned version via rush.json for project workflows.
-USER dev
-ENV PATH="/home/dev/.npm-global/bin:$PATH"
-RUN npm config set prefix /home/dev/.npm-global && \
-    npm install -g pnpm@${PNPM_VERSION}
-
-WORKDIR /home/dev
+WORKDIR /app
