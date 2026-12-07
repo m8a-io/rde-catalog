@@ -301,6 +301,17 @@ resource "coder_agent" "dev" {
 
     git config --global --add safe.directory "$CLONE_PATH"
 
+    # Toolchains come from the repository's mise.toml (ADR-INF-007): the rde image has
+    # no language runtime. The first start installs them into the home volume; later
+    # starts reuse them. Trusting the file is for m8a developers only, until the file
+    # is m8a-managed and verified by hash.
+    if [ -f "$CLONE_PATH/mise.toml" ]; then
+      (cd "$CLONE_PATH" && mise trust mise.toml && mise install) \
+        || echo "⚠️ mise install failed: the language toolchain is missing"
+    else
+      echo "⚠️ No mise.toml in $CLONE_PATH: no language toolchain is installed (ADR-INF-007)"
+    fi
+
     # Clone docs repo
     DOCS_PATH="$CLONE_PATH/m8a-docs"
     if [ ! -d "$DOCS_PATH" ]; then
@@ -309,10 +320,10 @@ resource "coder_agent" "dev" {
       echo "$DOCS_PATH already exists, skipping clone!"
     fi
 
-    # install m8a CLI (latest)
+    # The m8a CLI is baked into the rde image. Remove a copy an older template downloaded
+    # into the home volume: ~/.local/bin comes first on PATH and would shadow the image's CLI.
     mkdir -p $HOME/.local/bin
-    curl -fL -o $HOME/.local/bin/m8a https://github.com/m8a-io/m8a-cli-releases/releases/latest/download/m8a-linux-amd64
-    chmod +x $HOME/.local/bin/m8a
+    rm -f $HOME/.local/bin/m8a
 
     # install buf CLI
     curl -sSL \
@@ -424,7 +435,7 @@ resource "kubernetes_pod_v1" "dev" {
     }
     container {
       name              = "${lower(data.coder_workspace.me.name)}"
-      image             = "m8aio/go-dev:0.4.0"
+      image             = "m8aio/rde:0.1.0-1dc2682"
       image_pull_policy = "IfNotPresent"
       command           = ["sh", "-c", coder_agent.dev.init_script]
       resources {
