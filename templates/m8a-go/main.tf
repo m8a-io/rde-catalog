@@ -91,7 +91,8 @@ data "coder_parameter" "container_registries" {
 }
 
 locals {
-  services_list = try(jsondecode(data.coder_parameter.services.value), [])
+  # Entries are typed by hand ("api:3000, app:9000, "): trim spaces and drop blank items.
+  services_list = [for s in try(jsondecode(data.coder_parameter.services.value), []) : trimspace(s) if trimspace(s) != ""]
   limited_services = slice(local.services_list, 0, min(length(local.services_list), 3))
   extra_env = try(jsondecode(data.coder_parameter.extra_env.value), {})
 }
@@ -623,6 +624,13 @@ resource "kubernetes_pod_v1" "dev" {
 
 resource "kubernetes_service_v1" "services" {
   for_each = toset(local.limited_services)
+
+  lifecycle {
+    precondition {
+      condition     = can(regex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?:[0-9]+$", lower(each.value)))
+      error_message = "Services entry '${each.value}' is not valid. Use 'name:port' with a name of letters, digits and '-' (for example 'api:3000'), one entry per item."
+    }
+  }
 
   metadata {
     name      = "${lower(data.coder_workspace.me.name)}-${lower(split(":", each.value)[0])}"
