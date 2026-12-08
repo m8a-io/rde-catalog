@@ -147,6 +147,11 @@ func (m *M8A) Build(src *dagger.Directory, dir, target string) *dagger.Container
 func (m *M8A) Test(ctx context.Context, src *dagger.Directory, dir, target string) error {
 	ctr := m.Build(src, dir, target)
 
+	// Surface a failed image build as such, not as a failed check below.
+	if _, err := ctr.Sync(ctx); err != nil {
+		return fmt.Errorf("build failed: %w", err)
+	}
+
 	// No language runtime in any image.
 	for _, bin := range []string{"go", "node"} {
 		if _, err := ctr.WithExec([]string{"sh", "-c", "! command -v " + bin}).Sync(ctx); err != nil {
@@ -182,7 +187,10 @@ func (m *M8A) Test(ctx context.Context, src *dagger.Directory, dir, target strin
 			"dev user (uid 1001)": `test "$(id -u)" = 1001 && test "$(id -un)" = dev`,
 			"interactive tools":   `command -v zsh && command -v vim && command -v jq && command -v sudo && command -v gh`,
 			"m8a CLI":             `m8a --version`,
-			"mise data dir":       `test "$MISE_DATA_DIR" = /home/dev/.local/share/mise`,
+			// VS Code Remote-SSH checks these on the host: the glibc version from
+			// `ldd --version`, and libstdc++ through ldconfig.
+			"VS Code Server prerequisites": `ldd --version | head -1 && ldconfig -p | grep -q 'libstdc++\.so\.6'`,
+			"mise data dir":                `test "$MISE_DATA_DIR" = /home/dev/.local/share/mise`,
 		}
 		for name, script := range checks {
 			if _, err := ctr.WithExec([]string{"sh", "-c", script}).Sync(ctx); err != nil {
