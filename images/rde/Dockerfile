@@ -18,6 +18,8 @@ ARG M8A_CLI_VERSION=0.7.4
 ARG GH_VERSION=2.74.0
 
 # build-base covers CGO and node-gyp; python3 and make cover node-gyp.
+# posix-libc-utils: provides ldd. VS Code Remote-SSH reads the glibc version from `ldd --version` and
+# refuses the host without it (glibc 2.44 no longer ships ldd in the main package).
 RUN apk add --no-cache \
     bash \
     build-base \
@@ -30,6 +32,7 @@ RUN apk add --no-cache \
     make \
     net-tools \
     openssh-client \
+    posix-libc-utils \
     procps \
     python3 \
     shadow \
