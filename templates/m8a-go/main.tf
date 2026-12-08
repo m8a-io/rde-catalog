@@ -313,13 +313,18 @@ resource "coder_agent" "dev" {
       echo "⚠️ No mise.toml in $CLONE_PATH: no language toolchain is installed (ADR-INF-007)"
     fi
 
-    # Clone docs repo
-    DOCS_PATH="$CLONE_PATH/m8a-docs"
+    # Clone the docs repo as a SIBLING of the code repo (../m8a-docs), never inside it:
+    # build contexts, linters and searches would walk into a nested clone (m8a-docs/ai/README.md).
+    # m8a developers only for now.
+    DOCS_PATH="$(dirname "$CLONE_PATH")/m8a-docs"
     if [ ! -d "$DOCS_PATH" ]; then
       git clone --quiet https://github.com/m8a-io/docs.git "$DOCS_PATH" || echo "⚠️ Failed to clone docs repo"
     else
       echo "$DOCS_PATH already exists, skipping clone!"
     fi
+
+    # Workspace file with the repo and the docs as two folders (absolute paths).
+    printf '{\n  "folders": [\n    { "path": "%s" },\n    { "path": "%s" }\n  ]\n}\n' "$CLONE_PATH" "$DOCS_PATH" > "$HOME/workspace.code-workspace"
 
     # The m8a CLI is baked into the rde image. Remove a copy an older template downloaded
     # into the home volume: ~/.local/bin comes first on PATH and would shadow the image's CLI.
