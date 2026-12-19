@@ -13,9 +13,9 @@ LABEL org.opencontainers.image.title="m8aio/rde" \
 USER root
 
 # Renovate-managed pins.
-ARG MISE_VERSION=2026.5.10
+ARG MISE_VERSION=2026.12.13
 ARG M8A_CLI_VERSION=0.7.4
-ARG GH_VERSION=2.74.0
+ARG GH_VERSION=2.108.0
 
 # build-base covers CGO and node-gyp; python3 and make cover node-gyp.
 # posix-libc-utils: provides ldd. VS Code Remote-SSH reads the glibc version from `ldd --version` and

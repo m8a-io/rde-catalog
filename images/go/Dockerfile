@@ -26,7 +26,7 @@ WORKDIR /app
 FROM prod AS dev-build
 
 # Renovate-managed pin. Bump when Mise releases a new stable version.
-ARG MISE_VERSION=2026.5.10
+ARG MISE_VERSION=2026.12.13
 
 USER root
 
