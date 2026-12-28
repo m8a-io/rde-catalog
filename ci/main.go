@@ -190,6 +190,7 @@ func (m *M8A) Test(ctx context.Context, src *dagger.Directory, dir, target strin
 			// VS Code Remote-SSH checks these on the host: the glibc version from
 			// `ldd --version`, and libstdc++ through ldconfig.
 			"VS Code Server prerequisites": `ldd --version | head -1 && ldconfig -p | grep -q 'libstdc++\.so\.6'`,
+			"Claude Code local memory off": `jq -e ".autoMemoryEnabled == false" /etc/claude-code/managed-settings.json`,
 			"mise data dir":                `test "$MISE_DATA_DIR" = /home/dev/.local/share/mise`,
 		}
 		for name, script := range checks {
