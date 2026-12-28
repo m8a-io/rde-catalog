@@ -21,4 +21,10 @@ Per ADR-INF-007 (`decisions/infrastructure/INF-007-mise-universal-tool-version-m
 m8a ci run verify src=.      # build, smoke-test and scan every image
 ```
 
+To publish one image by hand, run the command in the image's folder, because that folder is the build context:
+
+```
+cd images/rde && m8a publish image Dockerfile --image rde:<VERSION>-<shortSHA> --registry docker.io/m8aio
+```
+
 `ci/go.mod` is the Dagger SDK's dependency set, owned by `engineVersion` in `dagger.json`; do not bump it by hand (`dagger develop` regenerates it).
