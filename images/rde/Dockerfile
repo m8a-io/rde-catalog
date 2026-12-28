@@ -61,6 +61,11 @@ RUN ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/') && \
       -o /usr/local/bin/m8a && \
     chmod 0755 /usr/local/bin/m8a
 
+# Claude Code settings for every session in an RDE. They outrank user and repository
+# settings. Local memory is off: it is lost with the RDE, so what is
+# worth keeping goes into the docs.
+COPY --chmod=0644 claude-managed-settings.json /etc/claude-code/managed-settings.json
+
 # The 'dev' user (UID 1001, as the workspace templates expect).
 RUN useradd dev \
     --create-home \
