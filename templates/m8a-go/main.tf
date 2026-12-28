@@ -342,6 +342,7 @@ resource "coder_agent" "dev" {
       cat <<'EOF' >> ~/.zshrc
 m8a() {
   if [ "$1" = "source" ]; then
+    shift
     command m8a source "$@"
     if [ $? -eq 0 ]; then
       echo "✨ Configuration updated. Reloading shell..."
