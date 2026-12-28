@@ -16,6 +16,10 @@ import (
 
 type M8A struct{}
 
+// trivyImage is pinned by digest: the scanner sees the content of every image,
+// and its releases were compromised once (GHSA-69fq-xp46-6x23).
+const trivyImage = "aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"
+
 // imageSpec is one published image: a Dockerfile directory under images/, the
 // Dockerfile target (empty for the last stage) and the Docker Hub repository.
 type imageSpec struct {
@@ -249,7 +253,7 @@ func (m *M8A) runToolchainsInProd(ctx context.Context, prod, dev *dagger.Contain
 
 // Scan runs Trivy on the container filesystem
 func (m *M8A) Scan(ctx context.Context, ctr *dagger.Container) error {
-	scanCtr := dag.Container().From("aquasec/trivy:latest")
+	scanCtr := dag.Container().From(trivyImage)
 
 	// Trivy `fs` on the exported rootfs is faster than an `image` scan.
 	_, err := scanCtr.
