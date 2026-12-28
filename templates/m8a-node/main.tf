@@ -91,9 +91,9 @@ data "coder_parameter" "container_registries" {
 
 locals {
   # Entries are typed by hand ("api:3000, app:9000, "): trim spaces and drop blank items.
-  services_list = [for s in try(jsondecode(data.coder_parameter.services.value), []) : trimspace(s) if trimspace(s) != ""]
+  services_list    = [for s in try(jsondecode(data.coder_parameter.services.value), []) : trimspace(s) if trimspace(s) != ""]
   limited_services = slice(local.services_list, 0, min(length(local.services_list), 3))
-  extra_env = try(jsondecode(data.coder_parameter.extra_env.value), {})
+  extra_env        = try(jsondecode(data.coder_parameter.extra_env.value), {})
 }
 
 provider "kubernetes" {
@@ -438,7 +438,7 @@ resource "kubernetes_pod_v1" "dev" {
       }
     }
     container {
-      name              = "${lower(data.coder_workspace.me.name)}"
+      name              = lower(data.coder_workspace.me.name)
       image             = "m8aio/node-dev:0.2.10"
       image_pull_policy = "IfNotPresent"
       command           = ["sh", "-c", coder_agent.dev.init_script]
@@ -470,7 +470,7 @@ resource "kubernetes_pod_v1" "dev" {
         value = coder_agent.dev.token
       }
       env {
-        name = "GITHUB_TOKEN"
+        name  = "GITHUB_TOKEN"
         value = data.coder_external_auth.github.access_token
       }
       env {
