@@ -4,7 +4,7 @@
     "config:recommended"
   ],
   "schedule": ["before 6am on monday"],
-  "prConcurrentLimit": 3,
+  "prConcurrentLimit": 6,
   "prHourlyLimit": 0,
   "packageRules": [
     {
@@ -12,14 +12,8 @@
       "automerge": true
     },
     {
-      "matchDatasources": ["docker"],
-      "matchPackageNames": ["cgr.dev/chainguard/wolfi-base"],
-      "automerge": true
-    },
-    {
-      "description": "Minor and major updates to what the images contain (Mise, gh, the m8a CLI, Wolfi): one grouped PR, tested on purpose, never automerged. Patches stay individual and automerge.",
+      "description": "Updates to what the images contain (Mise, gh, the m8a CLI), patches included: one grouped PR, tested on purpose, never automerged. A changed image needs a new images/<name>/VERSION, which a person sets.",
       "matchFileNames": ["images/**"],
-      "matchUpdateTypes": ["minor", "major"],
       "groupName": "base toolchain",
       "automerge": false
     },
@@ -32,6 +26,18 @@
     {
       "description": "Template image pins reach every new workspace and prompt running ones to restart: review, never automerge",
       "matchFileNames": ["templates/**"],
+      "automerge": false
+    },
+    {
+      "description": "m8a's own images in the templates: propose a new release on any day, so a published image reaches the templates without waiting for Monday",
+      "matchFileNames": ["templates/**"],
+      "matchPackageNames": ["m8aio/**"],
+      "schedule": ["at any time"]
+    },
+    {
+      "description": "The vulnerability scanner sees the content of every image, and its releases were compromised once (GHSA-69fq-xp46-6x23): wait two weeks, never automerge",
+      "matchPackageNames": ["aquasec/trivy"],
+      "minimumReleaseAge": "14 days",
       "automerge": false
     },
     {
@@ -90,6 +96,18 @@
       "depNameTemplate": "cli/cli"
     },
     {
+      "description": "Trivy, pinned by version and digest in the CI module",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^ci/main\\.go$/"
+      ],
+      "matchStrings": [
+        "\"(?<depName>aquasec/trivy):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "description": "m8a's images are tagged <VERSION>-<shortSHA>. The SHA must not be a 'compatibility' group: Renovate never changes that part, so it would never find an update.",
       "customType": "regex",
       "managerFilePatterns": [
         "/^templates/.*/main\\.tf$/"
@@ -98,7 +116,7 @@
         "image\\s*=\\s*\"(?<depName>m8aio/[^:\"]+):(?<currentValue>[^\"]+)\""
       ],
       "datasourceTemplate": "docker",
-      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-(?<compatibility>[0-9a-f]+))?$"
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-[0-9a-f]+)?$"
     },
     {
       "customType": "regex",
