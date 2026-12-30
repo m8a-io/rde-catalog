@@ -371,6 +371,22 @@ EOF
       echo 'export PATH=$HOME/.local/bin:$PATH' >> ~/.zshrc
     fi
 
+    # Credentials of this RDE (PLT-038). The ticket comes from "m8a rde ticket", works
+    # once and is given as M8A_TICKET in the parameter Extra Env. The credentials are
+    # kept in memory only; the line below just loads them.
+    for rc in ~/.zshrc ~/.bashrc; do
+      if ! grep -q '/dev/shm/m8a/env' "$rc" 2>/dev/null; then
+        echo 'if [ -r /dev/shm/m8a/env ]; then . /dev/shm/m8a/env; fi' >> "$rc"
+      fi
+    done
+    if [ -n "$M8A_TICKET" ]; then
+      if m8a setup source; then
+        nohup m8a setup source --keep >/tmp/m8a-setup-source.log 2>&1 &
+      else
+        echo "⚠️ This RDE has no credentials. Every start needs a new ticket in Extra Env."
+      fi
+    fi
+
     # install and start code-server
     curl -fsSL https://code-server.dev/install.sh | sh -s -- --method=standalone --prefix=/tmp/code-server
     /tmp/code-server/bin/code-server --auth none --port 13337 >/tmp/code-server.log 2>&1 &
