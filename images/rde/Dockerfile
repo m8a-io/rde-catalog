@@ -14,7 +14,7 @@ USER root
 
 # Renovate-managed pins.
 ARG MISE_VERSION=2026.5.10
-ARG M8A_CLI_VERSION=0.7.4
+ARG M8A_CLI_VERSION=0.10.0
 ARG GH_VERSION=2.74.0
 
 # build-base covers CGO and node-gyp; python3 and make cover node-gyp.
