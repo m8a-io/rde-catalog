@@ -34,7 +34,7 @@ func (c Change) All() bool {
 // Module reports whether the CI module changed.
 func (c Change) Module() bool {
 	return len(c.files) == 0 || slices.ContainsFunc(c.files, func(f string) bool {
-		return !isDoc(f) && (f == "dagger.json" || strings.HasPrefix(f, ".m8a/"))
+		return !isDoc(f) && (f == "dagger.toml" || f == "dagger.lock" || strings.HasPrefix(f, ".m8a/"))
 	})
 }
 

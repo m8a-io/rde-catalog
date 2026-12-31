@@ -1,0 +1,18 @@
+# The Dagger workspace. "dagger api call <verb>", which is what the ci-engine
+# runs, calls the main module.
+[modules.m8a]
+source = ".m8a/ci-cd"
+main = true
+
+[modules.dagger-go-sdk]
+source = "github.com/dagger/go-sdk"
+
+[sdks.go]
+module = "dagger-go-sdk"
+
+[sdks.go.scopes.".m8a/ci-cd"]
+is-module = true
+
+[sdks.go.scopes.".m8a/ci-cd".settings]
+dangEntrypoint = true
+unifiedClients = true

@@ -458,7 +458,7 @@ resource "kubernetes_pod_v1" "dev" {
     }
     container {
       name              = lower(data.coder_workspace.me.name)
-      image             = "m8aio/rde:0.1.5-08ac66c"
+      image             = "m8aio/rde:0.1.6-82cf1fd"
       image_pull_policy = "IfNotPresent"
       command           = ["sh", "-c", coder_agent.dev.init_script]
       resources {
@@ -514,7 +514,7 @@ resource "kubernetes_pod_v1" "dev" {
 
     container {
       name              = "ci-engine-proxy"
-      image             = "m8aio/ci-engine:0.11.2-24bc29b"
+      image             = "m8aio/ci-engine:0.12.0-c8c4195"
       image_pull_policy = "Always"
       command           = ["ci-engine", "proxy"]
       resources {
@@ -539,11 +539,7 @@ resource "kubernetes_pod_v1" "dev" {
         value = "/usr/local/bin/dagger"
       }
       env {
-        name  = "_EXPERIMENTAL_DAGGER_RUNNER_HOST"
-        value = "tcp://dagger-engine.dagger.svc.cluster.local:1234"
-      }
-      env {
-        name  = "DAGGER_RUNNER_HOST"
+        name  = "DAGGER_ENGINE"
         value = "tcp://dagger-engine.dagger.svc.cluster.local:1234"
       }
       env {

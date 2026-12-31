@@ -12,9 +12,10 @@ package main
 
 import (
 	"context"
-	"dagger/m-8-a/internal/dagger"
 	"fmt"
 	"strings"
+
+	"dagger.io/dagger/core"
 )
 
 type M8A struct{}
@@ -51,8 +52,8 @@ var testTools = map[string][][2]string{
 }
 
 // image builds one image from images/<dir>/Dockerfile (target optional).
-func (m *M8A) image(src *dagger.Directory, dir, target string) *dagger.Container {
-	return src.Directory("images/" + dir).DockerBuild(dagger.DirectoryDockerBuildOpts{Target: target})
+func (m *M8A) image(src *core.Directory, dir, target string) *core.Container {
+	return src.Directory("images/" + dir).DockerBuild(core.DirectoryDockerBuildOpts{Target: target})
 }
 
 // smokeTest checks one image: the ADR-INF-007 contract.
@@ -62,7 +63,7 @@ func (m *M8A) image(src *dagger.Directory, dir, target string) *dagger.Container
 //   - Mise installs a declared toolchain, and (for prod) that toolchain runs
 //     when copied into the prod layer
 //   - rde has the dev user, its tools and the m8a CLI
-func (m *M8A) smokeTest(ctx context.Context, src *dagger.Directory, dir, target string) error {
+func (m *M8A) smokeTest(ctx context.Context, src *core.Directory, dir, target string) error {
 	ctr := m.image(src, dir, target)
 
 	// Surface a failed image build as such, not as a failed check below.
@@ -124,7 +125,7 @@ func (m *M8A) smokeTest(ctx context.Context, src *dagger.Directory, dir, target 
 }
 
 // installTools has Mise install the test toolchains for an image directory.
-func (m *M8A) installTools(ctr *dagger.Container, dir string) *dagger.Container {
+func (m *M8A) installTools(ctr *core.Container, dir string) *core.Container {
 	var cfg strings.Builder
 	cfg.WriteString("[tools]\n")
 	for _, t := range testTools[dir] {
@@ -142,7 +143,7 @@ func (m *M8A) installTools(ctr *dagger.Container, dir string) *dagger.Container 
 // copies each install into the prod layer and runs it there. This is what an
 // app Dockerfile does (build in dev-build, ship on prod), and it catches
 // missing runtime libraries such as libstdc++.
-func (m *M8A) runToolchainsInProd(ctx context.Context, prod, dev *dagger.Container, dir string) error {
+func (m *M8A) runToolchainsInProd(ctx context.Context, prod, dev *core.Container, dir string) error {
 	installed := m.installTools(dev, dir)
 	for _, t := range testTools[dir] {
 		tool := t[0]
@@ -169,8 +170,8 @@ func (m *M8A) runToolchainsInProd(ctx context.Context, prod, dev *dagger.Contain
 
 // scan runs Trivy on the file system of an image and fails on critical
 // vulnerabilities and on secrets.
-func (m *M8A) scan(ctx context.Context, ctr *dagger.Container) error {
-	_, err := dag.Container().From(trivyImage).
+func (m *M8A) scan(ctx context.Context, ctr *core.Container) error {
+	_, err := core.NewContainer().From(trivyImage).
 		WithMountedDirectory("/tmp/scan", ctr.Rootfs()).
 		WithExec([]string{
 			"trivy", "fs",

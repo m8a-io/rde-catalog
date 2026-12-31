@@ -1,0 +1,5 @@
+name = "m8a"
+
+[entrypoint]
+kind = "dang"
+source = "./internal/dagger/entrypoint"

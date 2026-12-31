@@ -3,11 +3,12 @@ package main
 import (
 	"context"
 	"dagger/m-8-a/affected"
-	"dagger/m-8-a/internal/dagger"
 	"errors"
 	"fmt"
 	"strings"
 	"sync"
+
+	"dagger.io/dagger/core"
 )
 
 const (
@@ -22,7 +23,7 @@ const (
 func (m *M8A) Lint(
 	ctx context.Context,
 	// +defaultPath="/"
-	src *dagger.Directory,
+	src *core.Directory,
 	// Comma-separated changed files (repo-relative); empty means check everything.
 	// +optional
 	changedFiles string,
@@ -32,7 +33,7 @@ func (m *M8A) Lint(
 		return "", err
 	}
 	return each(affected.Parse(changedFiles).Templates(all), "lint: no template changed", func(name string) (string, error) {
-		_, err := dag.Container().From(terraformImage).
+		_, err := core.NewContainer().From(terraformImage).
 			WithDirectory("/template", src.Directory("templates/"+name)).
 			WithWorkdir("/template").
 			WithExec([]string{"terraform", "fmt", "-check", "-diff"}).
@@ -48,14 +49,14 @@ func (m *M8A) Lint(
 func (m *M8A) Test(
 	ctx context.Context,
 	// +defaultPath="/"
-	src *dagger.Directory,
+	src *core.Directory,
 	// Comma-separated changed files (repo-relative); empty means test everything.
 	// +optional
 	changedFiles string,
 ) (string, error) {
 	change := affected.Parse(changedFiles)
 	if change.Module() {
-		if _, err := dag.Container().From(goImage).
+		if _, err := core.NewContainer().From(goImage).
 			WithDirectory("/src", src.Directory(".m8a/ci-cd/affected")).
 			WithWorkdir("/src").
 			WithExec([]string{"go", "mod", "init", "affected"}).
@@ -73,7 +74,7 @@ func (m *M8A) Test(
 func (m *M8A) Build(
 	ctx context.Context,
 	// +defaultPath="/"
-	src *dagger.Directory,
+	src *core.Directory,
 	// Part of the verb contract; the images carry no version.
 	// +optional
 	version string,
@@ -94,7 +95,7 @@ func (m *M8A) Build(
 func (m *M8A) Analyze(
 	ctx context.Context,
 	// +defaultPath="/"
-	src *dagger.Directory,
+	src *core.Directory,
 	// Comma-separated changed files (repo-relative); empty means scan everything.
 	// +optional
 	changedFiles string,
@@ -105,7 +106,7 @@ func (m *M8A) Analyze(
 }
 
 // eachImage runs check for every image of the affected folders.
-func (m *M8A) eachImage(ctx context.Context, src *dagger.Directory, change affected.Change, verb string, check func(imageSpec) error) (string, error) {
+func (m *M8A) eachImage(ctx context.Context, src *core.Directory, change affected.Change, verb string, check func(imageSpec) error) (string, error) {
 	all, err := folders(ctx, src, "images")
 	if err != nil {
 		return "", err
@@ -144,7 +145,7 @@ func knownImages(dirs []string) error {
 }
 
 // folders lists the folders directly below parent.
-func folders(ctx context.Context, src *dagger.Directory, parent string) ([]string, error) {
+func folders(ctx context.Context, src *core.Directory, parent string) ([]string, error) {
 	entries, err := src.Directory(parent).Entries(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list %s: %w", parent, err)
