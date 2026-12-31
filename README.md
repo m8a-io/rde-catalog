@@ -28,10 +28,10 @@ m8a ci pipeline      # all checks, on your uncommitted files
 | `build` | Images: they build |
 | `analyze` | Images: Trivy. Critical vulnerabilities and secrets fail it |
 
-The ci-engine passes the changed files, and only the image folders and templates they belong to are checked. A change to `.m8a/` or `dagger.json` checks everything.
+The ci-engine passes the changed files, and only the image folders and templates they belong to are checked. A change to `.m8a/`, `dagger.toml` or `dagger.lock` checks everything.
 
 - **New image:** add it to the list in `.m8a/ci-cd/main.go`. A folder under `images/` that is missing there fails the checks.
-- **Dagger version:** `engineVersion` in `dagger.json` must be the version of the cluster's Dagger engine, so Renovate does not change it. After changing it, run `m8a ci develop` and commit `.m8a/ci-cd/go.mod` and `go.sum`; do not bump those by hand.
+- **Dagger version:** the CI module runs on the cluster's Dagger engine (1.0). `dagger.lock` pins the Go SDK, which writes the generated code and `.m8a/ci-cd/go.mod`; do not edit those by hand, and Renovate does not change them. After changing a function's signature, run `m8a ci develop` and commit everything it generates, or the module does not load.
 - **Terraform version:** `terraformImage` in `.m8a/ci-cd/verify.go` is the version Coder runs the templates with. Change it when Coder is upgraded.
 
 ## Publishing

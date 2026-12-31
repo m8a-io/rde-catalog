@@ -1,8 +1,0 @@
-{
-  "name": "m8a",
-  "engineVersion": "v0.21.12",
-  "sdk": {
-    "source": "go"
-  },
-  "source": ".m8a/ci-cd"
-}
