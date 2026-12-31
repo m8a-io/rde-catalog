@@ -509,7 +509,7 @@ resource "kubernetes_pod_v1" "dev" {
 
     container {
       name              = "ci-engine-proxy"
-      image             = "m8aio/ci-engine:0.11.2-24bc29b"
+      image             = "m8aio/ci-engine:dagger-1-7333438"
       image_pull_policy = "Always"
       command           = ["ci-engine", "proxy"]
       resources {
@@ -534,11 +534,7 @@ resource "kubernetes_pod_v1" "dev" {
         value = "/usr/local/bin/dagger"
       }
       env {
-        name  = "DAGGER_RUNNER_HOST"
-        value = "tcp://dagger-engine.dagger.svc.cluster.local:1234"
-      }
-      env {
-        name  = "_EXPERIMENTAL_DAGGER_RUNNER_HOST"
+        name  = "DAGGER_ENGINE"
         value = "tcp://dagger-engine.dagger.svc.cluster.local:1234"
       }
       env {
