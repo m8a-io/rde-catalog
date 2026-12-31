@@ -450,7 +450,7 @@ resource "kubernetes_pod_v1" "dev" {
     }
     container {
       name              = lower(data.coder_workspace.me.name)
-      image             = "m8aio/rde:0.1.3-8f09973"
+      image             = "m8aio/rde:0.1.5-08ac66c"
       image_pull_policy = "IfNotPresent"
       command           = ["sh", "-c", coder_agent.dev.init_script]
       resources {
