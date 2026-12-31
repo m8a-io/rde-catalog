@@ -20,6 +20,9 @@ ARG GH_VERSION=2.74.0
 # build-base covers CGO and node-gyp; python3 and make cover node-gyp.
 # posix-libc-utils: provides ldd. VS Code Remote-SSH reads the glibc version from `ldd --version` and
 # refuses the host without it (glibc 2.44 no longer ships ldd in the main package).
+# libssl3, libcrypto3: OpenSSL 3 libraries next to the image's own OpenSSL 4. Prebuilt programs in VS Code
+# (extension signature check, Copilot) look for libssl.so.3 and do not know version 4.
+# Remove them once VS Code supports OpenSSL 4: OpenSSL 3.6 gets no more upstream fixes since 2026-11-01.
 RUN apk add --no-cache \
     bash \
     build-base \
@@ -28,6 +31,8 @@ RUN apk add --no-cache \
     git \
     gzip \
     jq \
+    libcrypto3 \
+    libssl3 \
     libstdc++ \
     make \
     net-tools \

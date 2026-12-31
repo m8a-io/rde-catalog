@@ -108,6 +108,8 @@ func (m *M8A) smokeTest(ctx context.Context, src *dagger.Directory, dir, target 
 			// VS Code Remote-SSH checks these on the host: the glibc version from
 			// `ldd --version`, and libstdc++ through ldconfig.
 			"VS Code Server prerequisites": `ldd --version | head -1 && ldconfig -p | grep -q 'libstdc++\.so\.6'`,
+			// Prebuilt programs in VS Code load OpenSSL 3; the system itself uses version 4.
+			"OpenSSL 3 next to 4":          `ldconfig -p | grep -q 'libssl\.so\.3' && ldconfig -p | grep -q 'libcrypto\.so\.3' && ldconfig -p | grep -q 'libssl\.so\.4'`,
 			"Claude Code local memory off": `jq -e ".autoMemoryEnabled == false" /etc/claude-code/managed-settings.json`,
 			"mise data dir":                `test "$MISE_DATA_DIR" = /home/dev/.local/share/mise`,
 		}
