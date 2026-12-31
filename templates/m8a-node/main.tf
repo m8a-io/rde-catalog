@@ -1,4 +1,4 @@
-# Template: m8a-node last updated: 2026-06-14
+# Template: m8a-node last updated: 2026-12-31
 terraform {
   required_providers {
     coder = {
@@ -301,6 +301,22 @@ resource "coder_agent" "dev" {
 
     git config --global --add safe.directory "$CLONE_PATH"
 
+    # Toolchains come from the repository's mise.toml (ADR-INF-007): the rde image has
+    # no language runtime. The first start installs them into the home volume; later
+    # starts reuse them. Trusting the file is for m8a developers only, until the file
+    # is m8a-managed and verified by hash.
+    # Default Node for repositories without a mise.toml, and outside of the repository.
+    # The repository's own version always wins.
+    if [ ! -f "$HOME/.config/mise/config.toml" ]; then
+      (cd "$HOME" && mise use --global node@24) || echo "⚠️ mise could not install the default Node"
+    fi
+    if [ -f "$CLONE_PATH/mise.toml" ]; then
+      (cd "$CLONE_PATH" && mise trust mise.toml && mise install) \
+        || echo "⚠️ mise install failed: the language toolchain is missing"
+    else
+      echo "⚠️ No mise.toml in $CLONE_PATH: the default Node is used (ADR-INF-007)"
+    fi
+
     # Clone the docs repo as a SIBLING of the code repo (../m8a-docs), never inside it:
     # build contexts, linters and searches would walk into a nested clone (m8a-docs/ai/README.md).
     # m8a developers only for now.
@@ -319,19 +335,14 @@ resource "coder_agent" "dev" {
     # /tmp/code-server/bin/code-server --auth none --port 13337 >/tmp/code-server.log 2>&1 &
     export NPM_CONFIG_USERCONFIG=$HOME/.npmrc
     
-    # install m8a CLI (latest)
+    # The m8a CLI is baked into the rde image. Remove a copy an older template downloaded
+    # into the home volume: ~/.local/bin comes first on PATH and would shadow the image's CLI.
     mkdir -p $HOME/.local/bin
-    curl -fL -o $HOME/.local/bin/m8a https://github.com/m8a-io/m8a-cli-releases/releases/latest/download/m8a-linux-amd64
-    chmod +x $HOME/.local/bin/m8a
+    rm -f $HOME/.local/bin/m8a
 
-    # install pnpm and rush into a user-writable prefix (container runs as UID 1001)
-    npm config set prefix "$HOME/.local"
-    npm install -g pnpm @microsoft/rush
-
-
-
-    # install dagger CLI
-    curl -L https://dl.dagger.io/dagger/install.sh | BIN_DIR=$HOME/.local/bin sh
+    # install pnpm and rush into the home volume, with the repository's Node
+    (cd "$CLONE_PATH" && npm config set prefix "$HOME/.local" && npm install -g pnpm @microsoft/rush) \
+      || echo "⚠️ pnpm and rush could not be installed"
 
     # install buf CLI
     curl -sSL \
@@ -439,7 +450,7 @@ resource "kubernetes_pod_v1" "dev" {
     }
     container {
       name              = lower(data.coder_workspace.me.name)
-      image             = "m8aio/node-dev:0.2.10"
+      image             = "m8aio/rde:0.1.3-8f09973"
       image_pull_policy = "IfNotPresent"
       command           = ["sh", "-c", coder_agent.dev.init_script]
       resources {
@@ -510,6 +521,9 @@ resource "kubernetes_pod_v1" "dev" {
           "cpu"    = "500m"
           "memory" = "512Mi"
         }
+      }
+      security_context {
+        run_as_user = "1001"
       }
       env {
         name  = "_EXPERIMENTAL_DAGGER_CLI_BIN"
