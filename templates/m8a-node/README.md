@@ -7,7 +7,7 @@ icon: /icon/k8s.png
 
 # Getting started
 
-This template creates a pod running the `m8aio/node-xx:latest` image.
+This template creates a pod running the `m8aio/rde` image. Node comes from the repository's `mise.toml`; without one, Node 24 is installed.
 
 The m8a-zeus container holds the dev environment necessary for running the zeus app and api. These two apps are the basis of the m8a platform and this environment allows to develop that core functionality.
 
