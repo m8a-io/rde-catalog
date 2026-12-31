@@ -150,7 +150,7 @@ When running inside the `m8a-go` RDE:
 *   **The Pattern in Proxy:**
     1.  **CLI**: Identify env var secrets (e.g. `gihubToken=env:MY_VAR`). Send them in JSON payload.
     2.  **Proxy**: Receive secret, set it as Env Var for the `dagger` process (`_M8A_KEY=val`), then pass it as a flag.
-    3.  **Critical Flag Format**: Dagger CLI v0.19+ does NOT support `--secret name=env:VAR`. You MUST use named flags: `dagger call --github-token=env:_M8A_KEY ...`. Update your proxy to convert keys to kebab-case flags.
+    3.  **Critical Flag Format**: Dagger CLI v0.19+ does NOT support `--secret name=env:VAR`. You MUST use named flags: `dagger api call <verb> --github-token=env://_M8A_KEY ...`. Update your proxy to convert keys to kebab-case flags.
 
 ### Docker Hub Rate Limits in CI
 *   **The Trap:** Using dedicated images like `utec/gh-cli` or official helper images often fails in CI due to Docker Hub rate limits or "insufficient_scope" (no auth).
@@ -205,8 +205,8 @@ When running inside the `m8a-go` RDE:
     3.  Fail FAST in `config.Load()` with a clear, human-readable error message if validation fails.
 
 ### Dagger-in-Dagger (RDE Context)
-*   **The Trap:** Running `dagger` CLI inside a container (Sidecar) requires connection to the host Dagger Engine. The standard `DAGGER_RUNNER_HOST` might not work if the SDK expects `_EXPERIMENTAL_DAGGER_RUNNER_HOST`.
-*   **The Fix:** Explicitly pass `_EXPERIMENTAL_DAGGER_RUNNER_HOST` from the host environment into the container's environment variables.
+*   **The Trap:** Running `dagger` CLI inside a container (Sidecar) requires connection to the host Dagger Engine. Without `DAGGER_ENGINE` they try to start an engine of their own.
+*   **The Fix:** Explicitly pass `DAGGER_ENGINE` from the host environment into the container's environment variables.
 *   **Image Issues:** The official `dagger/dagger` image from Docker Hub may fail to pull in some RDEs due to "insufficient_scope" or rate limits.
     *   **Workaround:** Use `alpine:latest` and install Dagger dynamically: `curl -L https://dl.dagger.io/dagger/install.sh | sh`.
 
