@@ -458,7 +458,7 @@ resource "kubernetes_pod_v1" "dev" {
     }
     container {
       name              = lower(data.coder_workspace.me.name)
-      image             = "m8aio/rde:0.1.5-08ac66c"
+      image             = "m8aio/rde:0.1.6-82cf1fd"
       image_pull_policy = "IfNotPresent"
       command           = ["sh", "-c", coder_agent.dev.init_script]
       resources {
@@ -514,7 +514,7 @@ resource "kubernetes_pod_v1" "dev" {
 
     container {
       name              = "ci-engine-proxy"
-      image             = "m8aio/ci-engine:dagger-1-7333438"
+      image             = "m8aio/ci-engine:0.12.0-c8c4195"
       image_pull_policy = "Always"
       command           = ["ci-engine", "proxy"]
       resources {
